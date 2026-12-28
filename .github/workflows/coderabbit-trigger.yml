@@ -11,6 +11,9 @@ jobs:
     runs-on: ubuntu-latest
     # Optional: skip fork PRs if you don't want external contributors triggering reviews
     if: github.event.pull_request.head.repo.full_name == github.repository
+    concurrency:
+      group: coderabbit-trigger-pr-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
 
     steps:
       - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
@@ -23,6 +26,16 @@ jobs:
             const prNumber = context.issue.number;
             const headSha = context.payload.pull_request.head.sha;
             const shortSha = headSha.slice(0, 7);
+            const requestBody = `@coderabbitai review\n\n<!-- coderabbit-trigger: ${headSha} -->`;
+
+            const isCurrentHead = async () => {
+              const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number: prNumber });
+              if (pr.head.sha === headSha) return true;
+              core.info(`PR head changed from ${headSha} to ${pr.head.sha}; skipping.`);
+              return false;
+            };
+
+            if (!(await isCurrentHead())) return;
 
             const isCodeRabbit = (user) => {
               const login = (user?.login || '').toLowerCase();
@@ -33,6 +46,15 @@ jobs:
               github.rest.issues.listComments,
               { owner, repo, issue_number: prNumber, per_page: 100 }
             );
+
+            const matchingRequests = issueComments.filter((c) => c.body === requestBody);
+            if (matchingRequests.length) {
+              const { data: requester } = await github.rest.users.getAuthenticated();
+              if (matchingRequests.some((c) => c.user?.id === requester.id)) {
+                core.info(`Already requested a CodeRabbit review for ${headSha}; skipping.`);
+                return;
+              }
+            }
 
             const reviewComments = await github.paginate(
               github.rest.pulls.listReviewComments,
@@ -59,10 +81,12 @@ jobs:
               return;
             }
 
+            if (!(await isCurrentHead())) return;
+
             await github.rest.issues.createComment({
               owner,
               repo,
               issue_number: prNumber,
-              body: `@coderabbitai review`
+              body: requestBody
             });
             core.info(`Posted @coderabbitai review for ${headSha}.`);
