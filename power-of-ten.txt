@@ -1,0 +1,2 @@
+# Exceptions to the Power of Ten, each with the reason. See p10.py in the Power of Ten check.
+print_pdfs.bat: R2 start /wait has no time limit -- a long document may take any time to print, and the user can close its viewer

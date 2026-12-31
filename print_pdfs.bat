@@ -1,14 +1,18 @@
 @echo off
-setlocal enabledelayedexpansion
+setlocal
 
-:: Get the directory where the batch file is located
-set "PDF_DIR=%~dp0"
-
-:: Loop through all PDF files in that directory
-for %%F in ("%PDF_DIR%\*.pdf") do (
+:: Print every PDF in the folder of this file, one after the other
+set "FAILED="
+for %%F in ("%~dp0*.pdf") do (
     echo Printing: %%F
     start /min "" /wait "%%F" /p
+    if errorlevel 1 set "FAILED=1"
 )
 
-echo All PDFs in "%PDF_DIR%" have been sent to the printer.
+if defined FAILED (
+    echo At least one PDF could not be opened, or its viewer reported an error.
+) else (
+    echo All PDFs in "%~dp0" have been sent to the printer.
+)
 pause
+if defined FAILED exit /b 1

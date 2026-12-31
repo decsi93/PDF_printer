@@ -1,0 +1,49 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '17 5 * * *' # every day
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to a pull request stops the run for the previous one. Other runs have a group of their own.
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true # Checkov silently skips a file that has an expression here
+
+jobs:
+  # On a real Windows computer: the batch file runs for real, with a stand-in for the PDF viewer.
+  windows:
+    name: windows
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.15'
+      - name: Run print_pdfs.bat for real
+        run: python -W error -X warn_default_encoding tests/windows.py
+
+  # Rules 1 to 9 of "The Power of Ten", for every language in this repository.
+  power-of-ten:
+    name: power-of-ten
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2 # the commit before is needed to tell what is new
+      - name: Check the rules
+        uses: decsi93/power-of-ten-check/rules@70a93be8d4f5c30dfb79bb2c639af6e64fbc3ece # v1.0.0
